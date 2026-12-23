@@ -1,0 +1,12 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "2026 Tax Figures API",
+    "description": "This API provides access to the 2026 US retirement and tax figures, including contribution limits for various retirement accounts, phase-outs, federal tax brackets, social security figures, and Medicare premiums. Each piece of data is sourced from official IRS and government publications and available in a free JSON format.",
+    "version": "0.0.1"
+  },
+  "externalDocs": {
+    "description": "API documentation",
+    "url": "https://planomy.net/data/"
+  }
+}

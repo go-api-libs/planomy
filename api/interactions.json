@@ -1,0 +1,20 @@
+[
+	{
+		"request": {
+			"method": "GET",
+			"url": "https://planomy.net/tax-data/2026.json"
+		}
+	},
+	{
+		"request": {
+			"method": "GET",
+			"url": "https://planomy.net/tax-data/index.json"
+		}
+	},
+	{
+		"request": {
+			"method": "GET",
+			"url": "https://planomy.net/tax-data/1999.json"
+		}
+	}
+]

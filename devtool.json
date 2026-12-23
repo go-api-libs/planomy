@@ -1,0 +1,28 @@
+{
+	"description": "Go library for the 2026 Tax Figures API. This API provides access to the 2026 US retirement and tax figures, including contribution limits for various retirement accounts, phase-outs, federal tax brackets, social security figures, and Medicare premiums.",
+	"topics": [
+		"2026-tax-figures",
+		"2026-tax-figures-api",
+		"api",
+		"api-client",
+		"api-library",
+		"api2026taxfigures",
+		"go",
+		"golang",
+		"integration",
+		"openapi",
+		"openapi3"
+	],
+	"coverage": 0,
+	"devtoolVersion": "v0.0.0-20261223195821-c398b4e294cc",
+	"kind": "apilib",
+	"private": true,
+	"tools": {
+		"golangci-lint": "v2.16.0",
+		"govulncheck": "v1.11.0",
+		"pkgsite": "v0.8.0"
+	},
+	"apilib": {
+		"debug": true
+	}
+}
