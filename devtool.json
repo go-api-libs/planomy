@@ -13,7 +13,7 @@
 		"planomy-api"
 	],
 	"coverage": 85.9,
-	"devtoolVersion": "v0.0.0-20261223195821-c398b4e294cc",
+	"devtoolVersion": "v0.0.0-20261224171923-b7aeb9e7ae9d",
 	"kind": "apilib",
 	"private": true,
 	"tools": {
