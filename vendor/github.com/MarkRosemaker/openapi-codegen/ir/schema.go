@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"go/token"
 	"regexp"
@@ -77,6 +78,10 @@ func SchemaGoType(s *openapi.Schema) (*GoType, error) {
 	case openapi.TypeNumber:
 		return numberGoType(s.Format), nil
 	case openapi.TypeString:
+		if len(s.Enum) > 0 {
+			return enumBaseGoType(s.Type, s.Format)
+		}
+
 		return stringGoType(s.Format), nil
 	case openapi.TypeArray:
 		return arrayGoType(s)
@@ -327,7 +332,7 @@ func objectGoType(s *openapi.Schema) (*GoType, error) {
 			return nil, fmt.Errorf("additionalProperties: %w", err)
 		}
 
-		return &GoType{Name: "map[string]" + tp.Name, IsNilable: true}, nil
+		return &GoType{Name: "map[string]" + tp.String(), IsNilable: true}, nil
 	}
 
 	// Named objects with properties are moved to components by the flatten pass.
@@ -488,6 +493,67 @@ func fromUnionSchema(name string, s *openapi.Schema, isOneOf bool) (*Schema, err
 	}, nil
 }
 
+// variantFieldName names a union's alternative v, of type t, as openapi-flatten names a list: the plural of its items'
+// name, as Ints of []int, or that name and List where the items are a list or a map or the name takes no s, as IntsList
+// of [][]int. A map is MapOf its values' name, as MapOfMapOfInt of map[string]map[string]int; any other alternative
+// is named by unionVariantFieldName.
+func variantFieldName(v *openapi.Schema, t *GoType, index int) (string, error) {
+	if v.Ref == nil && (t.IsSlice || t.IsArrayOfSize > 0) && v.Items != nil {
+		item, err := schemaFieldName(v.Items, index)
+		if err != nil {
+			return "", err
+		}
+
+		items := deref(v.Items)
+		if items.Type == openapi.TypeArray || mapValues(items) != nil || takesNoS(item) {
+			return item + "List", nil
+		}
+
+		return plural(item), nil
+	}
+
+	if values := mapValues(v); v.Ref == nil && values != nil {
+		name, err := schemaFieldName(values, index)
+
+		return "MapOf" + name, err
+	}
+
+	return unionVariantFieldName(t, index), nil
+}
+
+// schemaFieldName is the variantFieldName of s.
+func schemaFieldName(s *openapi.Schema, index int) (string, error) {
+	t, err := SchemaGoType(s)
+	if err != nil {
+		return "", err
+	}
+
+	return variantFieldName(s, t, index)
+}
+
+// noS are the endings of a name that adding s does not make plural, lower-cased, as openapi-flatten has them; Any
+// takes none either.
+var noS = []string{"children", "data", "info", "media", "news", "people", "series"}
+
+func takesNoS(name string) bool {
+	lower := strings.ToLower(name)
+
+	return lower == "any" || slices.ContainsFunc(noS, func(end string) bool { return strings.HasSuffix(lower, end) })
+}
+
+// plural is the English plural of a name, such as Orders of Order, Entries of Entry and Statuses of Status.
+func plural(name string) string {
+	switch {
+	case strings.HasSuffix(name, "s"), strings.HasSuffix(name, "x"), strings.HasSuffix(name, "z"),
+		strings.HasSuffix(name, "ch"), strings.HasSuffix(name, "sh"):
+		return name + "es"
+	case strings.HasSuffix(name, "y") && len(name) > 1 && !strings.ContainsRune("aeiouAEIOU", rune(name[len(name)-2])):
+		return name[:len(name)-1] + "ies"
+	default:
+		return name + "s"
+	}
+}
+
 // unionVariantFieldName derives an exported Go field name from a union
 // variant's resolved type, e.g. "Card" for *Card, "UUID" for uuid.UUID.
 func unionVariantFieldName(t *GoType, index int) string {
@@ -576,7 +642,12 @@ func getField(jsonName string, propRef *openapi.Schema, requiredSet map[string]b
 	v := deref(propRef)
 
 	required := requiredSet[jsonName] && !oneWay(propRef)
-	if !required && zeroIsAValue(propRef, goType) {
+	if !tagHolds(jsonName, required) {
+		return Field{}, errors.New("no json struct tag can hold this name")
+	}
+
+	zeroPointer := !required && !goType.IsPointer && zeroIsAValue(propRef, goType)
+	if zeroPointer {
 		goType.IsPointer = true
 	}
 
@@ -611,6 +682,7 @@ func getField(jsonName string, propRef *openapi.Schema, requiredSet map[string]b
 		IsUnixText:       isUnixText(goType.Name, v),
 		IsDateBasic:      isDateBasic(goType.Name, v),
 		Fixed:            fixedJSON(v),
+		zeroPointer:      zeroPointer,
 	}, nil
 }
 
@@ -774,7 +846,11 @@ func fromEnumSchema(name string, s *openapi.Schema) (*Schema, error) {
 func enumBaseGoType(t openapi.DataType, f openapi.Format) (*GoType, error) {
 	switch t {
 	case openapi.TypeString:
-		return stringGoType(f), nil
+		if tp := stringGoType(f); tp.Name == "types.Email" {
+			return tp, nil
+		}
+
+		return &GoType{Name: "string"}, nil // no constant can be a url.URL, a uuid.UUID or a time.Time
 	case openapi.TypeInteger:
 		return integerGoType(f), nil
 	case openapi.TypeNumber:
@@ -919,6 +995,12 @@ func buildJSONTag(jsonName string, required bool) string {
 	}
 
 	return fmt.Sprintf(`json:"%s,omitzero"`, jsonName)
+}
+
+// tagHolds reports whether a json tag can name the member jsonName: encoding/json/v2 has no way to write a comma, a
+// quote or a backslash in one, takes an empty name for none, and "-" alone for a field to leave out.
+func tagHolds(jsonName string, required bool) bool {
+	return jsonName != "" && (jsonName != "-" || !required) && !strings.ContainsAny(jsonName, ",\\'\"`")
 }
 
 // oneWay reports whether only one direction carries the property p: responses alone if it is readOnly, requests alone

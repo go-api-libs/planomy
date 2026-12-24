@@ -162,3 +162,43 @@ func (op Operation) BodilessFailures() Responses {
 
 	return rs
 }
+
+// RefusedSuccess is the success response of op the API's refusal may stand in place of, as the document's x-refusal
+// says, or nil: one of JSON decoded into a type, or one of another media type, beside which the refusal comes as JSON.
+func (doc Document) RefusedSuccess(op Operation) *Response {
+	if doc.Refusal == "" || op.EmptySuccess && !doc.Debug {
+		return nil
+	}
+
+	i := slices.IndexFunc(op.Responses, func(r Response) bool { return r.IsSuccess })
+	if i < 0 || op.Responses[i].Answer != nil || op.Responses[i].ContentType == "" {
+		return nil
+	}
+
+	// a refusal comes as JSON whatever the data comes as, and stands in place of JSON decoded into a type
+	if r := op.Responses[i]; r.IsJSON() && r.GoType == nil {
+		return nil
+	}
+
+	return &op.Responses[i]
+}
+
+// RefusalLiteral is a Go expression of the document's refusal type that marshals to a refusal: its first member that
+// holds a string set, or else its minimal literal.
+func (doc Document) RefusalLiteral() string {
+	i := slices.IndexFunc(doc.Schemas, func(s Schema) bool { return s.Name == doc.Refusal })
+	if i < 0 {
+		return doc.ValueLiteral(doc.Refusal)
+	}
+
+	for _, f := range doc.Schemas[i].Fields {
+		switch f.Type {
+		case "string":
+			return doc.Refusal + "{" + f.Name + `: "refused"}`
+		case "*string":
+			return doc.Refusal + "{" + f.Name + `: new("refused")}`
+		}
+	}
+
+	return doc.ValueLiteral(doc.Refusal)
+}

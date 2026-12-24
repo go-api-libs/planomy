@@ -14,6 +14,9 @@ import (
 type Document struct {
 	// If enabled, debug mode will record responses that failed to unmarshal.
 	Debug bool `json:"debug,omitzero"`
+	// Refusal is the type of the refusal the API answers with a success status in place of the data, as the document's
+	// x-refusal names it: a body that is one is returned as an error.
+	Refusal string `json:"refusal,omitzero"`
 	// enums tells what each type holds of an enum, see [Document.UnknownEnum].
 	enums *enums
 	// RequestEnums are the enum types a request body may hold, each checked before a request is sent.
@@ -179,6 +182,11 @@ type Operation struct {
 	TimeoutMS int64 `json:"timeoutMS,omitzero"`
 
 	pagination paginationExt // what the operation's x-pagination says
+}
+
+// OptionalHeaders are the header parameters the client sends only where they are set.
+func (op Operation) OptionalHeaders() Params {
+	return slices.DeleteFunc(slices.Clone(op.HeaderParams), func(p Param) bool { return p.Required })
 }
 
 // ParamsInStruct are the query and header parameters, which the client method takes in its params struct.
@@ -476,6 +484,10 @@ type Field struct {
 	// IsUnixText is true, beside IsUnix or IsUnixMilli, when the unix time is written as a string of digits, such as
 	// "1795464914": see [Document.HasUnixTextTimeFields] and [Document.HasUnixMilliTextTimeFields].
 	IsUnixText bool `json:"isUnixText,omitzero"`
+
+	// zeroPointer is set where the field is a pointer only so that a request can send its zero value, see
+	// [zeroIsAValue]: a type no request sends drops it, see [dropDecodedPointers].
+	zeroPointer bool
 }
 
 // EnumValue is one member of an enum type.
@@ -885,8 +897,8 @@ type APIKey struct {
 }
 
 // BaseURLExpr returns the Go expression for the URL an operation builds its
-// request path on: the client's, or serverURL with the server the path item
-// named for itself. The latter stays overridable -- WithBaseURL has to reach
+// request path on: the client's, or serverURL with the server the operation or
+// its path item names. The latter stays overridable -- WithBaseURL has to reach
 // every operation, or a caller cannot point the client at a test server.
 func (op Operation) BaseURLExpr() string {
 	if op.BaseURL == nil {

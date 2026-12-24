@@ -111,7 +111,11 @@ func analyzeInteraction(doc *openapi.Document, ia *cassette.Interaction) error {
 		op.OperationID = inferOperationID(ia.Request.Method, matchedPath)
 	}
 
-	// 9. Process response.
+	// 9. Process response, unless it is a refusal in place of the data, which says nothing of the data.
+	if isRefusal(refusalSchema(doc), &ia.Response) {
+		return nil
+	}
+
 	if err := processResponse(op, &ia.Response); err != nil {
 		return &errpath.ErrField{Field: "response", Err: err}
 	}
@@ -420,15 +424,23 @@ func componentParamRef(doc *openapi.Document, name string, in openapi.ParameterL
 // inline.
 func addParam(doc *openapi.Document, piParams openapi.ParameterList, op *openapi.Operation, incoming *openapi.Parameter) error {
 	if existing := findParam(piParams, op.Parameters, incoming.Name, incoming.In); existing != nil {
+		if existing.Schema == nil {
+			return nil // written by hand with content, which one value as text says nothing of
+		}
+
 		return merge.Parameter(existing, incoming)
 	}
 
 	if ref := componentParamRef(doc, incoming.Name, incoming.In); ref != nil {
-		if ref.Value.Schema != nil && deref(ref.Value.Schema).Type == "" {
-			deref(ref.Value.Schema).Type = openapi.TypeString
+		op.Parameters = append(op.Parameters, ref)
+
+		if ref.Value.Schema == nil {
+			return nil
 		}
 
-		op.Parameters = append(op.Parameters, ref)
+		if deref(ref.Value.Schema).Type == "" {
+			deref(ref.Value.Schema).Type = openapi.TypeString
+		}
 
 		return merge.Parameter(ref.Value, incoming)
 	}
@@ -442,7 +454,7 @@ func addParam(doc *openapi.Document, piParams openapi.ParameterList, op *openapi
 func findParam(piParams, opParams openapi.ParameterList, name string, in openapi.ParameterLocation) *openapi.Parameter {
 	for _, p := range append(opParams, piParams...) {
 		if p.Value != nil && p.Value.Name == name && p.Value.In == in {
-			if deref(p.Value.Schema).Type == "" {
+			if p.Value.Schema != nil && deref(p.Value.Schema).Type == "" {
 				deref(p.Value.Schema).Type = openapi.TypeString
 			}
 
@@ -459,7 +471,7 @@ func scalarSchema(value string) (*openapi.Schema, error) {
 		return &openapi.Schema{Type: openapi.TypeInteger}, nil
 	}
 
-	return newSchemaFromJSON(fmt.Appendf(nil, "%q", value))
+	return newSchemaFromJSON(quote(value))
 }
 
 // commaListSchema infers the item schema from a comma-separated string.
