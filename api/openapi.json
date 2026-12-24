@@ -1,9 +1,1109 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "2026 Tax Figures API",
-    "description": "This API provides access to the 2026 US retirement and tax figures, including contribution limits for various retirement accounts, phase-outs, federal tax brackets, social security figures, and Medicare premiums. Each piece of data is sourced from official IRS and government publications and available in a free JSON format.",
+    "title": "Planomy API",
+    "description": "Planomy's public data: the US retirement and tax figures of a tax year, each taken from the agency that published it, and the index of the years published. Static JSON, no key.",
     "version": "0.0.1"
+  },
+  "servers": [
+    {
+      "url": "https://planomy.net/tax-data"
+    }
+  ],
+  "paths": {
+    "/index.json": {
+      "get": {
+        "summary": "List the tax years published",
+        "operationId": "getTaxDataIndex",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TaxDataIndexResponse"
+          }
+        }
+      }
+    },
+    "/{year}.json": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/year"
+        }
+      ],
+      "get": {
+        "summary": "Get a tax year's retirement and tax figures",
+        "operationId": "getTaxFigures",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TaxFiguresResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundResponse"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AdditionalMedicareThreshold": {
+        "type": "object",
+        "properties": {
+          "single": {
+            "type": "integer",
+            "example": 200000
+          },
+          "marriedJoint": {
+            "type": "integer",
+            "example": 250000
+          }
+        },
+        "required": [
+          "single",
+          "marriedJoint"
+        ]
+      },
+      "ApplicableAge": {
+        "description": "The age required minimum distributions begin at, for those born in a range of years.",
+        "type": "object",
+        "properties": {
+          "bornFrom": {
+            "type": "integer",
+            "example": 1951
+          },
+          "bornTo": {
+            "description": "The last year of birth of the range, null where it has no end.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "example": 1959
+          },
+          "age": {
+            "type": "integer",
+            "example": 73
+          }
+        },
+        "required": [
+          "bornFrom",
+          "bornTo",
+          "age"
+        ]
+      },
+      "ApplicableAges": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ApplicableAge"
+        }
+      },
+      "Bracket": {
+        "description": "A marginal rate: it applies to taxable income from min up to the next bracket's min.",
+        "type": "object",
+        "properties": {
+          "min": {
+            "type": "integer",
+            "example": 24800
+          },
+          "rate": {
+            "type": "number",
+            "format": "double",
+            "example": 0.1
+          }
+        },
+        "required": [
+          "min",
+          "rate"
+        ]
+      },
+      "BracketedStateTax": {
+        "description": "A state income tax of marginal rates.",
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "brackets"
+          },
+          "brackets": {
+            "$ref": "#/components/schemas/BracketsByFilingStatus"
+          }
+        },
+        "required": [
+          "kind",
+          "brackets"
+        ]
+      },
+      "Brackets": {
+        "description": "Marginal rates, ascending by min.",
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Bracket"
+        }
+      },
+      "BracketsByFilingStatus": {
+        "description": "Marginal rates on taxable income, by filing status.",
+        "type": "object",
+        "properties": {
+          "single": {
+            "$ref": "#/components/schemas/Brackets"
+          },
+          "marriedJoint": {
+            "$ref": "#/components/schemas/Brackets"
+          }
+        },
+        "required": [
+          "single",
+          "marriedJoint"
+        ]
+      },
+      "ContributionLimits": {
+        "description": "What may be contributed to retirement and health accounts.",
+        "type": "object",
+        "properties": {
+          "employerPlans": {
+            "$ref": "#/components/schemas/EmployerPlanLimits"
+          },
+          "ira": {
+            "$ref": "#/components/schemas/IRALimits",
+            "x-go-name": "IRA"
+          },
+          "simple": {
+            "$ref": "#/components/schemas/SimpleLimits"
+          },
+          "hsa": {
+            "$ref": "#/components/schemas/HSALimits",
+            "x-go-name": "HSA"
+          },
+          "hdhp": {
+            "$ref": "#/components/schemas/HDHPLimits",
+            "x-go-name": "HDHP"
+          },
+          "healthFsa": {
+            "$ref": "#/components/schemas/HealthFSALimits",
+            "x-go-name": "HealthFSA"
+          }
+        },
+        "required": [
+          "employerPlans",
+          "ira",
+          "simple",
+          "hsa",
+          "hdhp",
+          "healthFsa"
+        ]
+      },
+      "EarningsTest": {
+        "description": "The earnings a beneficiary below full retirement age may have before benefits are withheld.",
+        "type": "object",
+        "properties": {
+          "underFullRetirementAge": {
+            "$ref": "#/components/schemas/EarningsTestExemptAmount"
+          },
+          "yearReachingFullRetirementAge": {
+            "$ref": "#/components/schemas/EarningsTestExemptAmount"
+          }
+        },
+        "required": [
+          "underFullRetirementAge",
+          "yearReachingFullRetirementAge"
+        ]
+      },
+      "EarningsTestExemptAmount": {
+        "type": "object",
+        "properties": {
+          "monthly": {
+            "type": "integer",
+            "example": 2040
+          },
+          "annual": {
+            "type": "integer",
+            "example": 24480
+          },
+          "withholding": {
+            "type": "string",
+            "example": "$1 of benefits withheld for every $2 of earnings above the limit"
+          }
+        },
+        "required": [
+          "monthly",
+          "annual",
+          "withholding"
+        ]
+      },
+      "EmployerPlanLimits": {
+        "description": "Limits of 401(k), 403(b) and governmental 457(b) plans and the Thrift Savings Plan.",
+        "type": "object",
+        "properties": {
+          "source": {
+            "description": "The ID of the source the section is taken from, a key of the sources.",
+            "type": "string",
+            "example": "irs-notice-2025-67"
+          },
+          "note": {
+            "type": "string",
+            "example": "Applies to 401(k), 403(b), governmental 457(b) and the federal Thrift Savings Plan."
+          },
+          "electiveDeferral": {
+            "type": "integer",
+            "example": 24500
+          },
+          "catchUpAge50": {
+            "type": "integer",
+            "example": 8000
+          },
+          "catchUpAge60To63": {
+            "type": "integer",
+            "example": 11250
+          },
+          "totalAnnualAdditions": {
+            "type": "integer",
+            "example": 72000
+          },
+          "annualCompensationLimit": {
+            "type": "integer",
+            "example": 360000
+          },
+          "highlyCompensatedThreshold": {
+            "type": "integer",
+            "example": 160000
+          },
+          "definedBenefitLimit": {
+            "type": "integer",
+            "example": 290000
+          }
+        },
+        "required": [
+          "source",
+          "note",
+          "electiveDeferral",
+          "catchUpAge50",
+          "catchUpAge60To63",
+          "totalAnnualAdditions",
+          "annualCompensationLimit",
+          "highlyCompensatedThreshold",
+          "definedBenefitLimit"
+        ]
+      },
+      "FICA": {
+        "description": "Payroll tax, the employee's share.",
+        "type": "object",
+        "properties": {
+          "source": {
+            "description": "The ID of the source the section is taken from, a key of the sources.",
+            "type": "string",
+            "example": "irs-topic-751"
+          },
+          "socialSecurityRate": {
+            "type": "number",
+            "format": "double",
+            "example": 0.062
+          },
+          "socialSecurityWageBase": {
+            "type": "integer",
+            "example": 184500
+          },
+          "medicareRate": {
+            "type": "number",
+            "format": "double",
+            "example": 0.0145
+          },
+          "additionalMedicareRate": {
+            "type": "number",
+            "format": "double",
+            "example": 0.009
+          },
+          "additionalMedicareThreshold": {
+            "$ref": "#/components/schemas/AdditionalMedicareThreshold"
+          }
+        },
+        "required": [
+          "source",
+          "socialSecurityRate",
+          "socialSecurityWageBase",
+          "medicareRate",
+          "additionalMedicareRate",
+          "additionalMedicareThreshold"
+        ]
+      },
+      "Federal": {
+        "description": "Federal income tax.",
+        "type": "object",
+        "properties": {
+          "source": {
+            "description": "The ID of the source the section is taken from, a key of the sources.",
+            "type": "string",
+            "example": "irs-rev-proc-2025-32"
+          },
+          "brackets": {
+            "$ref": "#/components/schemas/BracketsByFilingStatus"
+          },
+          "standardDeduction": {
+            "$ref": "#/components/schemas/StandardDeduction"
+          }
+        },
+        "required": [
+          "source",
+          "brackets",
+          "standardDeduction"
+        ]
+      },
+      "FlatStateTax": {
+        "description": "A state income tax of one rate.",
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "flat"
+          },
+          "rate": {
+            "type": "number",
+            "format": "double",
+            "example": 0.0495
+          }
+        },
+        "required": [
+          "kind",
+          "rate"
+        ]
+      },
+      "HDHPLimits": {
+        "description": "What makes a health plan a high-deductible one.",
+        "type": "object",
+        "properties": {
+          "source": {
+            "description": "The ID of the source the section is taken from, a key of the sources.",
+            "type": "string",
+            "example": "irs-rev-proc-2025-19"
+          },
+          "minimumDeductibleSelfOnly": {
+            "type": "integer",
+            "example": 1700
+          },
+          "minimumDeductibleFamily": {
+            "type": "integer",
+            "example": 3400
+          },
+          "maximumOutOfPocketSelfOnly": {
+            "type": "integer",
+            "example": 8500
+          },
+          "maximumOutOfPocketFamily": {
+            "type": "integer",
+            "example": 17000
+          }
+        },
+        "required": [
+          "source",
+          "minimumDeductibleSelfOnly",
+          "minimumDeductibleFamily",
+          "maximumOutOfPocketSelfOnly",
+          "maximumOutOfPocketFamily"
+        ]
+      },
+      "HSALimits": {
+        "description": "Limits of health savings accounts.",
+        "type": "object",
+        "properties": {
+          "source": {
+            "description": "The ID of the source the section is taken from, a key of the sources.",
+            "type": "string",
+            "example": "irs-rev-proc-2025-19"
+          },
+          "selfOnly": {
+            "type": "integer",
+            "example": 4400
+          },
+          "family": {
+            "type": "integer",
+            "example": 8750
+          },
+          "catchUpAge55": {
+            "type": "integer",
+            "example": 1000
+          },
+          "catchUpSource": {
+            "type": "string",
+            "example": "irs-pub-969"
+          },
+          "catchUpNote": {
+            "type": "string",
+            "example": "The age-55 HSA catch-up is fixed at $1,000 by statute and is not inflation-indexed."
+          }
+        },
+        "required": [
+          "source",
+          "selfOnly",
+          "family",
+          "catchUpAge55",
+          "catchUpSource",
+          "catchUpNote"
+        ]
+      },
+      "HealthFSALimits": {
+        "description": "Limits of health flexible spending arrangements.",
+        "type": "object",
+        "properties": {
+          "source": {
+            "description": "The ID of the source the section is taken from, a key of the sources.",
+            "type": "string",
+            "example": "irs-rev-proc-2025-32"
+          },
+          "salaryReductionLimit": {
+            "type": "integer",
+            "example": 3400
+          },
+          "maximumCarryover": {
+            "type": "integer",
+            "example": 680
+          }
+        },
+        "required": [
+          "source",
+          "salaryReductionLimit",
+          "maximumCarryover"
+        ]
+      },
+      "IRALimits": {
+        "description": "Limits of traditional and Roth IRAs combined.",
+        "type": "object",
+        "properties": {
+          "source": {
+            "description": "The ID of the source the section is taken from, a key of the sources.",
+            "type": "string",
+            "example": "irs-notice-2025-67"
+          },
+          "contribution": {
+            "type": "integer",
+            "example": 7500
+          },
+          "catchUpAge50": {
+            "type": "integer",
+            "example": 1100
+          }
+        },
+        "required": [
+          "source",
+          "contribution",
+          "catchUpAge50"
+        ]
+      },
+      "IRMAATier": {
+        "type": "object",
+        "properties": {
+          "magiMin": {
+            "description": "The modified adjusted gross income the tier starts at, inclusive.",
+            "type": "integer",
+            "example": 109000,
+            "x-go-name": "MAGIMin"
+          },
+          "partBMonthlySurcharge": {
+            "description": "What the tier adds to the standard Part B premium, derived from the statutory cost-sharing multipliers: it can differ from what CMS publishes by a few cents.",
+            "type": "number",
+            "format": "double",
+            "example": 81.2
+          },
+          "partBTotalMonthlyPremium": {
+            "description": "The total Part B premium of the tier, as CMS publishes it.",
+            "type": "number",
+            "format": "double",
+            "example": 284.1
+          },
+          "partDMonthlySurcharge": {
+            "description": "What the tier adds to the premium of the Part D plan chosen.",
+            "type": "number",
+            "format": "double",
+            "example": 14.5
+          }
+        },
+        "required": [
+          "magiMin",
+          "partBMonthlySurcharge",
+          "partBTotalMonthlyPremium",
+          "partDMonthlySurcharge"
+        ]
+      },
+      "IRMAATiers": {
+        "description": "The tiers above the standard premium, ascending by income.",
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/IRMAATier"
+        }
+      },
+      "IRMAATiersByFilingStatus": {
+        "description": "Income-related monthly adjustment amounts, by filing status.",
+        "type": "object",
+        "properties": {
+          "single": {
+            "$ref": "#/components/schemas/IRMAATiers"
+          },
+          "marriedJoint": {
+            "$ref": "#/components/schemas/IRMAATiers"
+          }
+        },
+        "required": [
+          "single",
+          "marriedJoint"
+        ]
+      },
+      "Medicare": {
+        "description": "Medicare premiums and deductibles.",
+        "type": "object",
+        "properties": {
+          "source": {
+            "description": "The ID of the source the section is taken from, a key of the sources.",
+            "type": "string",
+            "example": "cms-2026-premiums"
+          },
+          "notes": {
+            "type": "string",
+            "example": "partBTotalMonthlyPremium carries the CMS-published total premium for each tier. partBMonthlySurcharge is the engine-facing figure derived from the statutory 35/50/65/80/85 percent cost-sharing multipliers; it differs from the CMS-published surcharge by $0.10 in the fourth tier (CMS publishes $446.30). IRMAA uses a two-year MAGI lookback: 2026 premiums key off 2024 MAGI."
+          },
+          "partBMonthlyPremium": {
+            "type": "number",
+            "format": "double",
+            "example": 202.9
+          },
+          "partBAnnualDeductible": {
+            "type": "integer",
+            "example": 283
+          },
+          "partAInpatientDeductible": {
+            "type": "integer",
+            "example": 1736
+          },
+          "partDMonthlyPremium": {
+            "type": "number",
+            "format": "double",
+            "example": 38.99
+          },
+          "irmaaTiers": {
+            "$ref": "#/components/schemas/IRMAATiersByFilingStatus",
+            "x-go-name": "IRMAATiers"
+          }
+        },
+        "required": [
+          "source",
+          "notes",
+          "partBMonthlyPremium",
+          "partBAnnualDeductible",
+          "partAInpatientDeductible",
+          "partDMonthlyPremium",
+          "irmaaTiers"
+        ]
+      },
+      "PhaseOutRange": {
+        "description": "A range of modified adjusted gross income: the full amount is available below its start, none of it above its end.",
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "integer",
+            "example": 153000
+          },
+          "end": {
+            "type": "integer",
+            "example": 168000
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ]
+      },
+      "PhaseOuts": {
+        "description": "The incomes over which a contribution, a deduction or a credit phases out.",
+        "type": "object",
+        "properties": {
+          "rothIra": {
+            "$ref": "#/components/schemas/RothIRAPhaseOut",
+            "x-go-name": "RothIRA"
+          },
+          "traditionalIraDeduction": {
+            "$ref": "#/components/schemas/TraditionalIRADeductionPhaseOut",
+            "x-go-name": "TraditionalIRADeduction"
+          },
+          "saversCredit": {
+            "$ref": "#/components/schemas/SaversCredit"
+          }
+        },
+        "required": [
+          "rothIra",
+          "traditionalIraDeduction",
+          "saversCredit"
+        ]
+      },
+      "RMD": {
+        "description": "Required minimum distributions.",
+        "type": "object",
+        "properties": {
+          "source": {
+            "description": "The ID of the source the section is taken from, a key of the sources.",
+            "type": "string",
+            "example": "irs-td-10001"
+          },
+          "note": {
+            "type": "string",
+            "example": "The applicable age is the age at which required minimum distributions begin. Roth IRAs require no distributions during the owner's lifetime, and since 2024 neither do designated Roth accounts in 401(k) and 403(b) plans."
+          },
+          "applicableAges": {
+            "$ref": "#/components/schemas/ApplicableAges"
+          },
+          "requiredBeginningDate": {
+            "type": "string",
+            "example": "April 1 of the year after the year the applicable age is reached; every later year's distribution is due by December 31."
+          },
+          "rothIraOwnerDistributionsRequired": {
+            "type": "boolean",
+            "x-go-name": "RothIRAOwnerDistributionsRequired"
+          },
+          "designatedRothAccountDistributionsRequired": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source",
+          "note",
+          "applicableAges",
+          "requiredBeginningDate",
+          "rothIraOwnerDistributionsRequired",
+          "designatedRothAccountDistributionsRequired"
+        ]
+      },
+      "RetirementContributionLimitDefaults": {
+        "type": "object",
+        "properties": {
+          "employee401k": {
+            "type": "integer",
+            "example": 24500
+          }
+        },
+        "required": [
+          "employee401k"
+        ]
+      },
+      "RothIRAPhaseOut": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "description": "The ID of the source the section is taken from, a key of the sources.",
+            "type": "string",
+            "example": "irs-notice-2025-67"
+          },
+          "note": {
+            "type": "string",
+            "example": "Modified AGI range over which the annual Roth IRA contribution limit phases down to zero."
+          },
+          "single": {
+            "$ref": "#/components/schemas/PhaseOutRange"
+          },
+          "marriedJoint": {
+            "$ref": "#/components/schemas/PhaseOutRange"
+          },
+          "marriedSeparate": {
+            "$ref": "#/components/schemas/PhaseOutRange"
+          }
+        },
+        "required": [
+          "source",
+          "note",
+          "single",
+          "marriedJoint",
+          "marriedSeparate"
+        ]
+      },
+      "SaversCredit": {
+        "description": "The highest adjusted gross income any Saver's Credit is available at, by filing status.",
+        "type": "object",
+        "properties": {
+          "source": {
+            "description": "The ID of the source the section is taken from, a key of the sources.",
+            "type": "string",
+            "example": "irs-notice-2025-67"
+          },
+          "note": {
+            "type": "string",
+            "example": "Maximum AGI at which any Saver's Credit is available."
+          },
+          "marriedJoint": {
+            "type": "integer",
+            "example": 80500
+          },
+          "headOfHousehold": {
+            "type": "integer",
+            "example": 60375
+          },
+          "singleOrMarriedSeparate": {
+            "type": "integer",
+            "example": 40250
+          }
+        },
+        "required": [
+          "source",
+          "note",
+          "marriedJoint",
+          "headOfHousehold",
+          "singleOrMarriedSeparate"
+        ]
+      },
+      "SimpleLimits": {
+        "description": "Limits of SIMPLE plans.",
+        "type": "object",
+        "properties": {
+          "source": {
+            "description": "The ID of the source the section is taken from, a key of the sources.",
+            "type": "string",
+            "example": "irs-notice-2025-67"
+          },
+          "deferral": {
+            "type": "integer",
+            "example": 17000
+          },
+          "deferralHigherLimitPlans": {
+            "type": "integer",
+            "example": 18100
+          },
+          "catchUpAge50": {
+            "type": "integer",
+            "example": 4000
+          },
+          "catchUpAge60To63": {
+            "type": "integer",
+            "example": 5250
+          }
+        },
+        "required": [
+          "source",
+          "deferral",
+          "deferralHigherLimitPlans",
+          "catchUpAge50",
+          "catchUpAge60To63"
+        ]
+      },
+      "SocialSecurity": {
+        "description": "Social Security's determinations for the year.",
+        "type": "object",
+        "properties": {
+          "source": {
+            "description": "The ID of the source the section is taken from, a key of the sources.",
+            "type": "string",
+            "example": "ssa-cola-2026"
+          },
+          "colaRate": {
+            "description": "The cost-of-living adjustment.",
+            "type": "number",
+            "format": "double",
+            "example": 0.028,
+            "x-go-name": "COLARate"
+          },
+          "wageBase": {
+            "description": "The maximum earnings Social Security tax is due on.",
+            "type": "integer",
+            "example": 184500
+          },
+          "quarterOfCoverage": {
+            "description": "The earnings needed for one quarter of coverage.",
+            "type": "integer",
+            "example": 1890
+          },
+          "earningsTest": {
+            "$ref": "#/components/schemas/EarningsTest"
+          }
+        },
+        "required": [
+          "source",
+          "colaRate",
+          "wageBase",
+          "quarterOfCoverage",
+          "earningsTest"
+        ]
+      },
+      "Source": {
+        "description": "A publication figures are taken from.",
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "COLA increases for dollar limitations on benefits and contributions"
+          },
+          "publisher": {
+            "type": "string",
+            "example": "Internal Revenue Service"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://www.irs.gov/retirement-plans/cola-increases-for-dollar-limitations-on-benefits-and-contributions"
+          },
+          "retrieved": {
+            "description": "When the publication was read.",
+            "type": "string",
+            "format": "date",
+            "example": "2026-07-27"
+          }
+        },
+        "required": [
+          "title",
+          "publisher",
+          "url",
+          "retrieved"
+        ]
+      },
+      "StandardDeduction": {
+        "type": "object",
+        "properties": {
+          "single": {
+            "type": "integer",
+            "example": 16100
+          },
+          "marriedJoint": {
+            "type": "integer",
+            "example": 32200
+          },
+          "marriedSeparate": {
+            "type": "integer",
+            "example": 16100
+          },
+          "headOfHousehold": {
+            "type": "integer",
+            "example": 24150
+          }
+        },
+        "required": [
+          "single",
+          "marriedJoint",
+          "marriedSeparate",
+          "headOfHousehold"
+        ]
+      },
+      "StateTax": {
+        "description": "A state's income tax: one flat rate, or brackets by filing status.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/FlatStateTax"
+          },
+          {
+            "$ref": "#/components/schemas/BracketedStateTax"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "flat": "#/components/schemas/FlatStateTax",
+            "brackets": "#/components/schemas/BracketedStateTax"
+          }
+        }
+      },
+      "TaxDataIndex": {
+        "description": "The tax years published.",
+        "type": "object",
+        "properties": {
+          "latest": {
+            "description": "The latest tax year published.",
+            "type": "integer",
+            "example": 2026
+          },
+          "years": {
+            "description": "Every tax year published.",
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "example": 2026
+            }
+          },
+          "schema": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://planomy.net/data/#schema"
+          },
+          "documentation": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://planomy.net/data/"
+          },
+          "yearUrlTemplate": {
+            "description": "The URL of a year's figures, with {year} in place of the year.",
+            "type": "string",
+            "example": "https://planomy.net/tax-data/{year}.json"
+          },
+          "license": {
+            "type": "string",
+            "example": "Public-domain figures published by US federal agencies. Free to reuse; a link to https://planomy.net/data/ is appreciated."
+          }
+        },
+        "required": [
+          "latest",
+          "years",
+          "schema",
+          "documentation",
+          "yearUrlTemplate",
+          "license"
+        ]
+      },
+      "TaxFigures": {
+        "description": "A tax year's US retirement and tax figures. Money amounts are US dollars, and rates are decimal fractions: 0.062 is 6.2%.",
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "example": 2026
+          },
+          "version": {
+            "description": "The version of the data set: members are added within one, and a breaking change ships under a new one.",
+            "type": "string",
+            "example": "v1"
+          },
+          "publishedAt": {
+            "description": "When the year was first published.",
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-07-03T00:00:00.000Z"
+          },
+          "lastUpdated": {
+            "description": "When the figures were last checked against their sources.",
+            "type": "string",
+            "format": "date",
+            "example": "2026-07-27"
+          },
+          "schema": {
+            "description": "Where the members are documented.",
+            "type": "string",
+            "format": "uri",
+            "example": "https://planomy.net/data/#schema"
+          },
+          "license": {
+            "type": "string",
+            "example": "Public-domain figures published by US federal agencies. Free to reuse; a link to https://planomy.net/data/ is appreciated."
+          },
+          "sources": {
+            "description": "Where the figures come from, by the ID a section's source names.",
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Source"
+            }
+          },
+          "federal": {
+            "$ref": "#/components/schemas/Federal"
+          },
+          "fica": {
+            "$ref": "#/components/schemas/FICA",
+            "x-go-name": "FICA"
+          },
+          "socialSecurity": {
+            "$ref": "#/components/schemas/SocialSecurity"
+          },
+          "medicare": {
+            "$ref": "#/components/schemas/Medicare"
+          },
+          "contributionLimits": {
+            "$ref": "#/components/schemas/ContributionLimits"
+          },
+          "phaseOuts": {
+            "$ref": "#/components/schemas/PhaseOuts"
+          },
+          "rmd": {
+            "$ref": "#/components/schemas/RMD",
+            "x-go-name": "RMD"
+          },
+          "retirementContributionLimitDefaults": {
+            "$ref": "#/components/schemas/RetirementContributionLimitDefaults"
+          },
+          "states": {
+            "description": "State income tax presets Planomy's planner uses, by state code, with NONE for a state without income tax. Planner defaults, not figures verified against an agency.",
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/StateTax"
+            }
+          }
+        },
+        "required": [
+          "year",
+          "version",
+          "publishedAt",
+          "lastUpdated",
+          "schema",
+          "license",
+          "sources",
+          "federal",
+          "fica",
+          "socialSecurity",
+          "medicare",
+          "contributionLimits",
+          "phaseOuts",
+          "rmd",
+          "retirementContributionLimitDefaults",
+          "states"
+        ]
+      },
+      "TraditionalIRADeductionPhaseOut": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "description": "The ID of the source the section is taken from, a key of the sources.",
+            "type": "string",
+            "example": "irs-notice-2025-67"
+          },
+          "note": {
+            "type": "string",
+            "example": "Applies only when the taxpayer (or their spouse) is covered by a workplace retirement plan."
+          },
+          "singleCovered": {
+            "$ref": "#/components/schemas/PhaseOutRange"
+          },
+          "marriedJointContributorCovered": {
+            "$ref": "#/components/schemas/PhaseOutRange"
+          },
+          "marriedJointSpouseCoveredContributorNot": {
+            "$ref": "#/components/schemas/PhaseOutRange"
+          },
+          "marriedSeparateCovered": {
+            "$ref": "#/components/schemas/PhaseOutRange"
+          }
+        },
+        "required": [
+          "source",
+          "note",
+          "singleCovered",
+          "marriedJointContributorCovered",
+          "marriedJointSpouseCoveredContributorNot",
+          "marriedSeparateCovered"
+        ]
+      }
+    },
+    "responses": {
+      "NotFoundResponse": {
+        "description": "The year is not published: an HTML page saying the page was not found",
+        "content": {
+          "text/html": {}
+        }
+      },
+      "TaxDataIndexResponse": {
+        "description": "The tax years published",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/TaxDataIndex"
+            }
+          }
+        }
+      },
+      "TaxFiguresResponse": {
+        "description": "The tax year's figures",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/TaxFigures"
+            }
+          }
+        }
+      }
+    },
+    "parameters": {
+      "year": {
+        "name": "year",
+        "in": "path",
+        "description": "The tax year, one of those the index lists.",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      }
+    }
   },
   "externalDocs": {
     "description": "API documentation",
