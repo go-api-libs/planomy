@@ -1,4 +1,4 @@
-module github.com/go-api-libs/2026-tax-figures
+module github.com/go-api-libs/planomy
 
 go 1.27.4
 

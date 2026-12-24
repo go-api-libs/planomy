@@ -16,10 +16,8 @@ The API is static JSON files, and needs no key: an index of the years published,
 To install the library, use the following command:
 
 ```shell
-go get github.com/go-api-libs/2026-tax-figures/pkg/api2026taxfigures
+go get github.com/go-api-libs/planomy/pkg/planomy
 ```
-
-The package is named `api2026taxfigures`, as a Go package name cannot start with a digit.
 
 ### Example: The years published
 
@@ -30,16 +28,16 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/go-api-libs/2026-tax-figures/pkg/api2026taxfigures"
+	"github.com/go-api-libs/planomy/pkg/planomy"
 )
 
 func main() {
-	c, err := api2026taxfigures.NewClient()
+	c, err := planomy.NewClient()
 	if err != nil {
 		panic(err)
 	}
 
-	index, err := c.GetIndex(context.Background())
+	index, err := c.GetTaxDataIndex(context.Background())
 	if err != nil {
 		panic(err)
 	}
