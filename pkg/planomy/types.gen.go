@@ -42,8 +42,8 @@ type AdditionalMedicareThreshold struct {
 type ApplicableAge struct {
 	BornFrom int `json:"bornFrom"`
 	// The last year of birth of the range, null where it has no end.
-	BornTo int `json:"bornTo"`
-	Age    int `json:"age"`
+	BornTo *int `json:"bornTo"`
+	Age    int  `json:"age"`
 }
 
 // ApplicableAges defines a model
