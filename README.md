@@ -3,8 +3,11 @@
 
 [![OpenAPI](https://img.shields.io/badge/OpenAPI-3.1.0-blue)](./api/openapi.json) [![Official Documentation](https://img.shields.io/badge/docs-API-blue)](https://planomy.net/data/) ![API Health](https://img.shields.io/badge/API_health-95%25-brightgreen) [![Go Reference](https://pkg.go.dev/badge/github.com/go-api-libs/planomy.svg)](https://pkg.go.dev/github.com/go-api-libs/planomy) ![Code Coverage](https://img.shields.io/badge/coverage-85%25-green) [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-A Go client for [Planomy's tax figures](https://planomy.net/data/): the numbers a US retirement plan needs for a tax
-year, each taken from the agency that published it. A year holds the contribution limits of workplace plans, IRAs,
+<h3 align="center">US retirement and tax figures of a year, in Go</h3>
+
+A Go client for [Planomy's tax figures](https://planomy.net/data/), the numbers it takes to plan for retirement in the United States: how much may be paid into a retirement plan this year, the tax brackets, what Medicare costs. Each is taken from the agency that published it, and no key is needed.
+
+A year holds the contribution limits of workplace plans, IRAs,
 SIMPLE plans, HSAs and health FSAs, the income phase-outs, the federal brackets and standard deduction, payroll tax,
 Social Security's determinations, Medicare premiums with their IRMAA tiers, and the ages required minimum distributions
 start at. It also holds the state income tax presets of Planomy's planner, which no agency's publication backs.

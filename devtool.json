@@ -1,6 +1,6 @@
 {
 	"name": "Planomy API",
-	"description": "Go library for Planomy's public data: the US retirement and tax figures of a tax year, including contribution limits, phase-outs, federal tax brackets, Social Security figures and Medicare premiums.",
+	"description": "Go library for the US retirement and tax figures Planomy publishes: contribution limits, tax brackets, Social Security and Medicare, by year.",
 	"topics": [
 		"api",
 		"api-client",
@@ -16,6 +16,7 @@
 	"coverage": 85.9,
 	"devtoolVersion": "v0.0.0-20261229190914-d86fc817d2cb",
 	"kind": "apilib",
+	"reviewed": "2026-12-31T12:50:47Z",
 	"tools": {
 		"golangci-lint": "v2.16.0",
 		"govulncheck": "v1.11.0",
