@@ -32,6 +32,10 @@ var jsonOpts = json.JoinOptions(
 // decoding failed.
 var jsonOptsLenient = json.JoinOptions(jsonOpts, json.RejectUnknownMembers(false))
 
+// jsonOptsIgnoring is jsonOpts ignoring the members the specification does not know, and forgiving nothing else, as a
+// client not in debug mode decodes.
+var jsonOptsIgnoring = json.JoinOptions(jsonOpts, union.IgnoreUnknown())
+
 // JSONOptions are the options this package reads and writes its types with, in the forms the API uses, such as a URL
 // as a string. Pass them to json.Marshal and json.Unmarshal to read or write one of its types outside the client and
 // the server, as in a test.
@@ -472,13 +476,16 @@ type TraditionalIRADeductionPhaseOut struct {
 	MarriedSeparateCovered PhaseOutRange `json:"marriedSeparateCovered"`
 }
 
-// jsonOptsOf is jsonOpts, or jsonOptsLenient where dec accepts members the specification does not know.
+// jsonOptsOf is jsonOpts, or jsonOptsIgnoring or jsonOptsLenient where dec accepts members the specification does not know.
 func jsonOptsOf(dec *jsontext.Decoder) json.Options {
-	if union.Strict(dec) {
+	switch {
+	case union.Strict(dec):
 		return jsonOpts
+	case union.Exact(dec):
+		return jsonOptsIgnoring
+	default:
+		return jsonOptsLenient
 	}
-
-	return jsonOptsLenient
 }
 
 // jsonOptsTo is jsonOpts with the options enc was given beside them, such as the marshalers that leave out what a

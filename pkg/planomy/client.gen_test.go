@@ -343,6 +343,8 @@ func TestClient_Interactions(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	c.strict = true // a recording may hold nothing the specification does not know
+
 	if out, err := c.GetTaxFigures(ctx, 2026); err != nil {
 		t.Fatalf("GetTaxFigures: %v", err)
 	} else {
